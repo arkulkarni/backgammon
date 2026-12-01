@@ -2341,7 +2341,7 @@ function openMenu(){
   const inGame=['rolloff','preroll','rolling','nomove','moving','endturn','ai','tutor','animating'].includes(GAME.phase);
   showOverlay(`<h2>Menu</h2>
     <button class="pbtn" id="mResume">RESUME</button>
-    <button class="pbtn" id="mNew">NEW GAME</button>
+    <button class="pbtn" id="mNew">${inGame?'ABANDON':'NEW GAME'}</button>
     ${inGame?'<button class="pbtn" id="mResign">RESIGN</button>':''}
     <button class="pbtn" id="mRules">RULES</button>
     <button class="pbtn" id="mPastGames">PAST GAMES</button>
