@@ -723,7 +723,7 @@ const randInt=n=>Math.floor(Math.random()*n);
 function spd(ms){return ms/(GAME.animSpeed||1);}
 /* ================= audio ================= */
 const Snd={
-  ctx:null,on:true,lastGesture:0,resumePending:null,recovering:false,log:[],lastStuckState:null,lastResumeLog:null,
+  ctx:null,on:true,lastGesture:0,resumePending:null,recovering:false,log:[],lastStuckState:null,lastResumeLog:null,lastClock:null,stallClock:null,lastClockWall:0,
   // Audio diagnostics: a small ring log (last 30 entries) so a lost-audio
   // episode can be read off the menu — context state, what triggered it,
   // and what the recovery tried. Always on; a few short strings, no cost.
@@ -737,15 +737,35 @@ const Snd={
     this.lastStuckState=state;
     this.alog('sound while '+state);
   },
+  // Stall detector: the engine can stall with state still 'running' (its
+  // clock stops advancing). Sample currentTime on each ensure(); if it has
+  // not moved in over a second of wall time, force the suspend->resume
+  // cycle. The reference only refreshes when the clock moves, so frequent
+  // calls can't mask a frozen clock.
+  checkClock(c){
+    if(!c||c.state!=='running'||document.visibilityState==='hidden')return false;
+    const now=performance.now(),t=c.currentTime;
+    if(this.lastClock===null){this.lastClock=t;this.lastClockWall=now;return false;}
+    if(t-this.lastClock>=0.001){this.lastClock=t;this.lastClockWall=now;return false;}
+    if(now-this.lastClockWall>1000){
+      this.stallClock=t;
+      this.alog('stall clock '+t.toFixed(2));
+      this.lastClock=null;
+      this.recoverAudio(true);
+      return true;
+    }
+    return false;
+  },
   createContext(){
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!AC)return null;
     const c=new AC();
     this.ctx=c;
+    this.lastClock=null;this.stallClock=null;
     this.alog('ctx created');
     c.addEventListener('statechange',()=>{
       if(this.ctx!==c)return;
-      this.alog('state '+c.state+(document.visibilityState==='hidden'?' hid':''));
+      this.alog('state '+c.state+' @'+c.currentTime.toFixed(1)+(document.visibilityState==='hidden'?' hid':''));
       if(c.state==='running')this.lastStuckState=null;
       if(c.state==='closed'){
         this.ctx=null;this.resumePending=null;
@@ -799,6 +819,7 @@ const Snd={
       if(!c||c.state==='closed'){c=this.createContext();fresh=true;}
       if(!c)return null;
       if(!fresh&&!fromGesture&&c.state==='interrupted')this.noteStuck(c.state);
+      if(this.checkClock(c))return c;
       this.resume(c,!!fromGesture);
       return c;
     }catch(e){return null;}
@@ -809,13 +830,13 @@ const Snd={
   // gate uses on rotate (proven to un-stick it); if it is still not running
   // a moment later, drop the stuck context and start fresh — the next tap
   // unlocks the new one through the existing gesture handlers.
-  recoverAudio(){
+  recoverAudio(force){
     if(!this.on||ORIENTATION_PAUSE.blocked||document.visibilityState==='hidden')return;
     if(this.recovering)return;
     const c=this.ctx;
     if(!c||c.state==='closed'){this.ensure(false);return;}
-    if(c.state==='running')return;
-    this.alog('recover start '+c.state);
+    if(c.state==='running'&&!force)return;
+    this.alog((force?'recover stall ':'recover start ')+c.state);
     this.recovering=true;
     this.resumePending=null;
     const attempt=()=>{
@@ -823,9 +844,11 @@ const Snd={
       try{const p=c.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}
       setTimeout(()=>{
         if(this.ctx!==c){this.recovering=false;return;}
-        if(c.state==='running'){this.alog('recover ok');this.recovering=false;return;}
-        this.alog('recover still '+c.state+' -> recreate');
+        const clockMoved=this.stallClock===null||c.currentTime-this.stallClock>=0.001;
+        if(c.state==='running'&&clockMoved){this.alog('recover ok @'+c.currentTime.toFixed(1));this.stallClock=null;this.recovering=false;return;}
+        this.alog('recover still '+(c.state==='running'?('clock '+c.currentTime.toFixed(2)):c.state)+' -> recreate');
         this.recreateAudioContext();
+        this.stallClock=null;
         this.recovering=false;
       },600);
     };
