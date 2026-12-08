@@ -3942,6 +3942,7 @@ function authErrorMessage(err){
 var emailMode='signin'; // or 'signup'
 
 function showLoginGate(msg){
+  hideLoadingGate();
   var gate=document.getElementById('bgLoginGate');
   if(gate){
     var errEl=document.getElementById('bgLoginErr');
@@ -4023,6 +4024,23 @@ function hideLoginGate(){
   var d=document.getElementById('bgLoginGate');
   if(d&&d.parentNode)d.parentNode.removeChild(d);
   state.gateShown=false;
+}
+
+function showLoadingGate(){
+  if(document.getElementById('bgLoadingGate')||document.getElementById('bgLoginGate'))return;
+  var d=document.createElement('div');
+  d.id='bgLoadingGate';
+  d.setAttribute('style',GATE_CSS);
+  d.innerHTML=
+    '<div style="max-width:360px;width:100%;text-align:center;">'
+    +'<div style="font:800 30px Georgia,serif;color:#f3e6c8;letter-spacing:.06em;margin-bottom:10px;">BACKGAMMON</div>'
+    +'<p style="color:#b7a183;font-size:13px;margin:0;">Loading&hellip;</p>'
+    +'</div>';
+  document.body.appendChild(d);
+}
+function hideLoadingGate(){
+  var d=document.getElementById('bgLoadingGate');
+  if(d&&d.parentNode)d.parentNode.removeChild(d);
 }
 
 /* Firestore Timestamps do not survive JSON; convert to millis and back. */
@@ -4372,6 +4390,7 @@ function onSignedIn(user){
   try{window.__bgUid=user.uid;}catch(e){}
   state.ready=true;
   hideLoginGate();
+  hideLoadingGate();
   try{injectUserBar();}catch(e){}
   var mig=state.pendingMigration||[];
   state.pendingMigration=[];
@@ -4409,13 +4428,23 @@ function boot(){
       state.auth=firebase.auth();
       state.db=firebase.firestore();
       // Sign-in detector: fires on restored sessions and cross-tab sign-ins.
+      // Only show the login form once auth has actually resolved. A stored
+      // session restores asynchronously (IndexedDB + a possible token
+      // refresh), and the old fixed 600ms timer flashed the form even when
+      // a session was about to restore. Until then, show a neutral loading
+      // state instead of the login form.
+      var authResolved=false;
+      showLoadingGate();
       try{
         state.auth.onAuthStateChanged(function(u){
+          authResolved=true;
           if(u&&!u.isAnonymous) onSignedIn(u);
+          else if(!state.ready) showLoginGate();
         });
       }catch(e){}
-      // Show the gate promptly unless a session is already restoring.
-      setTimeout(function(){ if(!state.ready) showLoginGate(); },600);
+      // Backstop: if the auth listener never fires (SDK trouble), fall back
+      // to the login form after a generous wait instead of spinning forever.
+      setTimeout(function(){ if(!authResolved&&!state.ready) showLoginGate(); },8000);
       // Once the observer has had a chance to report a restored session, look
       // for migratable pre-login games. Best effort: the anonymous provider may
       // be disabled, in which case this skips.
