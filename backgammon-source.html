@@ -2262,8 +2262,8 @@ function confirmResign(){
   $('rsNo').onclick=()=>{Snd.btn();openMenu();};
 }
 /* ---------- computer offers to resign ----------
- * The computer offers to resign at the end of its turn when it is decisively
- * beaten: its pip count trails the player's by at least RESIGN_OFFER_PIP_LEAD
+ * The computer offers to resign at the start of its turn, before it plays,
+ * when it is decisively beaten: its pip count trails the player's by at least RESIGN_OFFER_PIP_LEAD
  * and the player has borne off more checkers. The trigger is the exact pip
  * count, not the engine's win % — the neural net's win % saturates in race
  * positions (it reads ~0 for both sides once both are bearing off), so it
@@ -2271,17 +2271,18 @@ function confirmResign(){
  * a 35-pip deficit with the player bearing off is a position the computer
  * wins well under 5% of the time. No number is shown to the player — the
  * offer just states the stakes, decided by the position like any finished
- * game. Offered at most once per game: declining means it won't ask again.
+ * game. Offered at most once per game: declining resumes the computer's
+ * turn (it hasn't played yet) and it won't ask again.
  * Accepting ends the game as a player win and counts in the win % stats.
  * Never offered while fast-forwarding (ffAuto): the trapped stretch runs
- * uninterrupted, and the offer comes at the next normal turn end instead. */
+ * uninterrupted, and the offer comes at the next normal turn start instead. */
 const RESIGN_OFFER_PIP_LEAD=35;
 function computerIsBeaten(){
   const st=GAME.state;
   return (pipCount(st,GAME.sideAI)-pipCount(st,GAME.sideHuman)>=RESIGN_OFFER_PIP_LEAD)
       && (st.off[GAME.sideHuman]>st.off[GAME.sideAI]);
 }
-function showComputerResignOffer(tok){
+function showComputerResignOffer(tok,onDecline){
   GAME.phase='resign';clearHL();syncUI();
   const info=gammonInfo(GAME.state,GAME.sideHuman),pts=info.mult;
   const ptsLabel=pts>=3?'3 points':pts===2?'2 points':'1 point';
@@ -2289,13 +2290,13 @@ function showComputerResignOffer(tok){
     <p class="dim">The computer offers to resign. Accepting counts as a ${info.label} &mdash; you get ${ptsLabel}. Declining means it won't offer again this game.</p>
     <div class="resignOfferActions"><button class="pbtn rsDecline" id="rsDecline">DECLINE</button><button class="pbtn rsAccept" id="rsAccept">ACCEPT</button></div>`,'modalCard');
   $('rsAccept').onclick=()=>{Snd.btn();hideOverlay();if(tok!==GAME.token)return;endGame(GAME.sideHuman,{resigned:true,resignPoints:pts});};
-  $('rsDecline').onclick=()=>{Snd.btn();hideOverlay();if(tok!==GAME.token)return;humanTurn();};
+  $('rsDecline').onclick=()=>{Snd.btn();hideOverlay();if(tok!==GAME.token)return;if(onDecline)onDecline();else humanTurn();};
 }
-function maybeOfferComputerResign(tok){
+function maybeOfferComputerResign(tok,onDecline){
   if(GAME.resignOffered||GAME.ffAuto)return false;
   if(!computerIsBeaten())return false;
   GAME.resignOffered=true;
-  showComputerResignOffer(tok);
+  showComputerResignOffer(tok,onDecline);
   return true;
 }
 function confirmAbandon(){
@@ -2843,6 +2844,10 @@ async function aiTurn(openingDice){
     showAiNoMoveDialog(tok,false);
     return;
   }
+  // Offer before the computer plays, not after: the player has just ended
+  // their turn, so the offer lands before the computer rolls and before the
+  // player starts expecting to roll. Declining resumes the computer's turn.
+  if(maybeOfferComputerResign(tok,()=>aiTurn(openingDice)))return;
   await sleep(spd(900));if(tok!==GAME.token)return;
   let dice;
   if(openingDice){dice=openingDice;showDice(dice);}
@@ -2933,7 +2938,6 @@ async function aiTurn(openingDice){
   clearDice();
   await sleep(spd(250));
   if(tok!==GAME.token)return;
-  if(maybeOfferComputerResign(tok))return;
   humanTurn();
 }
 /* ---------- move history / human moves ---------- */
