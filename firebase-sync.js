@@ -203,6 +203,7 @@ function authErrorMessage(err){
 var emailMode='signin'; // or 'signup'
 
 function showLoginGate(msg){
+  hideLoadingGate();
   var gate=document.getElementById('bgLoginGate');
   if(gate){
     var errEl=document.getElementById('bgLoginErr');
@@ -284,6 +285,23 @@ function hideLoginGate(){
   var d=document.getElementById('bgLoginGate');
   if(d&&d.parentNode)d.parentNode.removeChild(d);
   state.gateShown=false;
+}
+
+function showLoadingGate(){
+  if(document.getElementById('bgLoadingGate')||document.getElementById('bgLoginGate'))return;
+  var d=document.createElement('div');
+  d.id='bgLoadingGate';
+  d.setAttribute('style',GATE_CSS);
+  d.innerHTML=
+    '<div style="max-width:360px;width:100%;text-align:center;">'
+    +'<div style="font:800 30px Georgia,serif;color:#f3e6c8;letter-spacing:.06em;margin-bottom:10px;">BACKGAMMON</div>'
+    +'<p style="color:#b7a183;font-size:13px;margin:0;">Loading&hellip;</p>'
+    +'</div>';
+  document.body.appendChild(d);
+}
+function hideLoadingGate(){
+  var d=document.getElementById('bgLoadingGate');
+  if(d&&d.parentNode)d.parentNode.removeChild(d);
 }
 
 /* Firestore Timestamps do not survive JSON; convert to millis and back. */
@@ -513,11 +531,16 @@ function localWinStats(){
 function statsToCloud(s){
   return {kind:'winStats',gen:s.gen,since:s.since,
     easyW:s.easy.w,easyL:s.easy.l,mediumW:s.medium.w,mediumL:s.medium.l,hardW:s.hard.w,hardL:s.hard.l,
+    easyStreak:s.easy.streak||0,easyStreakAt:s.easy.streakAt||0,
+    mediumStreak:s.medium.streak||0,mediumStreakAt:s.medium.streakAt||0,
+    hardStreak:s.hard.streak||0,hardStreakAt:s.hard.streakAt||0,
     updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
 }
 function statsFromCloud(d){
   return {v:1,gen:d.gen,since:d.since,
-    easy:{w:d.easyW||0,l:d.easyL||0},medium:{w:d.mediumW||0,l:d.mediumL||0},hard:{w:d.hardW||0,l:d.hardL||0}};
+    easy:{w:d.easyW||0,l:d.easyL||0,streak:d.easyStreak||0,streakAt:d.easyStreakAt||0},
+    medium:{w:d.mediumW||0,l:d.mediumL||0,streak:d.mediumStreak||0,streakAt:d.mediumStreakAt||0},
+    hard:{w:d.hardW||0,l:d.hardL||0,streak:d.hardStreak||0,streakAt:d.hardStreakAt||0}};
 }
 /* Fold a cloud doc into the local stats. Returns true when local changed. */
 function applyCloudStats(d){
@@ -529,10 +552,14 @@ function applyCloudStats(d){
   }
   if(d.gen===L.gen){
     var changed=false;
-    var pairs=[['easy','easyW','easyL'],['medium','mediumW','mediumL'],['hard','hardW','hardL']];
+    var pairs=[['easy','easyW','easyL','easyStreak','easyStreakAt'],
+               ['medium','mediumW','mediumL','mediumStreak','mediumStreakAt'],
+               ['hard','hardW','hardL','hardStreak','hardStreakAt']];
     pairs.forEach(function(p){
       var w=Math.max(L[p[0]].w,d[p[1]]||0),l=Math.max(L[p[0]].l,d[p[2]]||0);
       if(w!==L[p[0]].w||l!==L[p[0]].l){L[p[0]].w=w;L[p[0]].l=l;changed=true;}
+      var cAt=d[p[4]]||0;
+      if(cAt>(L[p[0]].streakAt||0)){L[p[0]].streak=d[p[3]]||0;L[p[0]].streakAt=cAt;changed=true;}
     });
     if(d.since&&d.since<L.since){L.since=d.since;changed=true;}
     if(changed){try{if(typeof saveWinStats==='function')saveWinStats();}catch(e){}}
@@ -561,6 +588,57 @@ function syncWinStatsCloud(){
 }
 window.__bgStatsCloudSync=syncWinStatsCloud;
 
+/* ---------------- setup prefs (per user) ----------------
+ * The setup screen's checker color + difficulty (+ tutor) are remembered
+ * per user. Local copy in localStorage (bg-prefs, tagged with the uid);
+ * mirrored here to a shared Firestore doc so the iPad and the phone agree.
+ * The doc lives in the games collection as id '__prefs': the existing rules
+ * already allow any doc id under users/{uid}/games, and readGameDocs skips
+ * docs without record/lastResult, so it never appears in Past Games.
+ * Merge rule (one user, one device at a time in practice): the newer
+ * updatedAt wins; the winner is pushed to both sides. A local copy tagged
+ * with a different uid belongs to another account and is never adopted. */
+var PREFS_DOC_ID='__prefs';
+function prefsDocRef(){
+  return state.db.collection('users').doc(state.uid).collection('games').doc(PREFS_DOC_ID);
+}
+function localPrefs(){
+  try{
+    if(typeof window.__bgLocalPrefs==='function'){var p=window.__bgLocalPrefs();if(p)return p;}
+  }catch(e){}
+  return null;
+}
+function prefsToCloud(p){
+  return {kind:'prefs',diff:p.diff,humanBlack:p.humanBlack,tutor:!!p.tutor,updatedAt:p.updatedAt||0};
+}
+function syncPrefsCloud(){
+  if(!state.ready||!state.db||!state.uid)return;
+  var L=localPrefs();
+  if(L&&L.uid&&L.uid!==state.uid)L=null; // another account's prefs: ignore
+  var ref=prefsDocRef();
+  ref.get().then(function(snap){
+    var d=snap.exists?snap.data():null;
+    if(!d){
+      if(L){try{ref.set(prefsToCloud(L)).catch(function(){});}catch(e){}}
+      return;
+    }
+    if(d.kind!=='prefs')return;
+    if(!L){
+      // No usable local prefs (fresh device or another account): adopt cloud.
+      try{if(typeof window.__bgApplyPrefs==='function')window.__bgApplyPrefs(d);}catch(e){}
+      return;
+    }
+    var cloudAt=typeof d.updatedAt==='number'?d.updatedAt:0;
+    var localAt=typeof L.updatedAt==='number'?L.updatedAt:0;
+    if(cloudAt>localAt){
+      try{if(typeof window.__bgApplyPrefs==='function')window.__bgApplyPrefs(d);}catch(e){}
+    }else{
+      try{ref.set(prefsToCloud(L)).catch(function(){});}catch(e){}
+    }
+  },function(){/* offline: local prefs still apply; next sync catches up */});
+}
+window.__bgPrefsCloudSync=syncPrefsCloud;
+
 /* Copy games saved under the pre-login anonymous id into the signed-in account. */
 function migrateAnonGames(docs){
   if(!docs.length)return Promise.resolve();
@@ -579,8 +657,10 @@ function onSignedIn(user){
   if(!user||user.isAnonymous) return;
   if(state.ready&&state.uid===user.uid) return; // already in (observer + redirect both fire)
   state.uid=user.uid;
+  try{window.__bgUid=user.uid;}catch(e){}
   state.ready=true;
   hideLoginGate();
+  hideLoadingGate();
   try{injectUserBar();}catch(e){}
   var mig=state.pendingMigration||[];
   state.pendingMigration=[];
@@ -589,7 +669,7 @@ function onSignedIn(user){
   // De-dupe by syncId: the same doc may be in both lists.
   var seen={},uniq=[];
   mig.forEach(function(d){var k=d&&d.syncId||null;if(k&&seen[k])return;if(k)seen[k]=1;uniq.push(d);});
-  var done=function(){loadCloudGames();try{syncWinStatsCloud();}catch(e){}};
+  var done=function(){loadCloudGames();try{syncWinStatsCloud();}catch(e){}try{syncPrefsCloud();}catch(e){}};
   if(uniq.length){
     migrateAnonGames(uniq).then(done,done);
   }else{
@@ -618,13 +698,23 @@ function boot(){
       state.auth=firebase.auth();
       state.db=firebase.firestore();
       // Sign-in detector: fires on restored sessions and cross-tab sign-ins.
+      // Only show the login form once auth has actually resolved. A stored
+      // session restores asynchronously (IndexedDB + a possible token
+      // refresh), and the old fixed 600ms timer flashed the form even when
+      // a session was about to restore. Until then, show a neutral loading
+      // state instead of the login form.
+      var authResolved=false;
+      showLoadingGate();
       try{
         state.auth.onAuthStateChanged(function(u){
+          authResolved=true;
           if(u&&!u.isAnonymous) onSignedIn(u);
+          else if(!state.ready) showLoginGate();
         });
       }catch(e){}
-      // Show the gate promptly unless a session is already restoring.
-      setTimeout(function(){ if(!state.ready) showLoginGate(); },600);
+      // Backstop: if the auth listener never fires (SDK trouble), fall back
+      // to the login form after a generous wait instead of spinning forever.
+      setTimeout(function(){ if(!authResolved&&!state.ready) showLoginGate(); },8000);
       // Once the observer has had a chance to report a restored session, look
       // for migratable pre-login games. Best effort: the anonymous provider may
       // be disabled, in which case this skips.
