@@ -2310,9 +2310,9 @@ function confirmAbandon(){
   $('abNo').onclick=()=>{Snd.btn();openMenu();};
 }
 /* ---------- win % stats (menu card) ----------
- * Finished games only: a game counts when endGame runs without a resign —
- * except an accepted computer resignation, which counts as a player win.
- * Player resigns, abandons and unfinished games never touch these counters.
+ * Every finished game counts: a player resignation is a loss, an accepted
+ * computer resignation is a player win. Abandons and unfinished games never
+ * touch these counters.
  * Local copy lives in localStorage; when the Firebase sync module is present
  * it mirrors the same counters to a shared Firestore doc so the iPad and the
  * phone agree (see firebase-sync.js). */
@@ -2351,13 +2351,13 @@ function recordWinStats(diffKey,won){
   s.streakAt=Date.now();
   saveWinStats();
 }
-function recordStreakLabel(diffKey,counted){
+function recordStreakLabel(diffKey){
   const s=(GAME.stats&&GAME.stats[diffKey])||null;
   if(!s||s.w+s.l===0)return '';
   const label=(AI_TIERS[diffKey]||{}).label||diffKey;
   let out=label+' · '+s.w+'–'+s.l;
   const n=typeof s.streak==='number'?s.streak:0;
-  if(counted&&n){
+  if(n){
     const a=Math.abs(n);
     out+=' · '+a+' '+(n>0?(a===1?'win':'wins'):(a===1?'loss':'losses'))+' in a row';
   }
@@ -3627,7 +3627,7 @@ function renderResultDialog(){
   const secondPerson=playerWon&&String(r.name).trim().toLowerCase()==='you';
   const resultText=r.resigned?(playerWon?`Computer ${resignLabel(r.info.mult||1)} — You win.`:`You ${resignLabel(r.info.mult||1)} — Computer wins.`):(secondPerson?'You win the game!':`${escHtml(r.name)} wins the game!`);
   const celebration=playerWon?'<span class="resultCelebration" aria-hidden="true">★</span>':'';
-  const recordLine=recordStreakLabel(GAME.difficulty,!r.resigned||playerWon);
+  const recordLine=recordStreakLabel(GAME.difficulty);
   const accuracy=s=>s.accuracy==null?'—':s.accuracy;
   const qualityRow=(label,a,b)=>`<div>${label}</div><div class="qualityNum">${a}</div><div class="qualityNum">${b}</div>`;
   const nextActions=`<div class="outcomeFooter"><button class="pbtn" id="oRematch">REMATCH</button><button class="pbtn" id="oSetup">MENU</button></div>`;
@@ -3654,7 +3654,7 @@ function endGame(winner,opts){
   const wname=winner===GAME.sideHuman?GAME.nameYou:GAME.nameOpp;
   GAME.lastResult={winner,name:wname,points:pts,state:cloneState(GAME.state),info,resigned:!!opts.resigned};
   const won=winner===GAME.sideHuman;
-  if(!opts.resigned||won)recordWinStats(GAME.difficulty,won); // an accepted computer resignation counts as a win; a player resignation never counts
+  recordWinStats(GAME.difficulty,won); // every finished game counts: a player resignation is a loss, a computer resignation a win
   GAME.pastGames.unshift({
     record:JSON.parse(JSON.stringify(GAME.record)),lastResult:JSON.parse(JSON.stringify(GAME.lastResult)),
     nameYou:'You',nameOpp:'Computer',sideHuman:GAME.sideHuman,sideAI:GAME.sideAI,
