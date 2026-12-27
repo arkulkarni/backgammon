@@ -2361,12 +2361,23 @@ function wireWinStatsReset(returnTo){
   if(b)b.onclick=()=>{Snd.btn();confirmResetWinStats(returnTo);};
 }
 function refreshWinStatsCard(){
+  if(!GAME.stats)return;
   const el=document.getElementById('winStatsCard');
-  if(!el||!GAME.stats)return;
-  const tmp=document.createElement('div');tmp.innerHTML=winStatsHtml();
-  const fresh=tmp.firstChild;
-  if(fresh)el.replaceWith(fresh);
-  wireWinStatsReset();
+  if(el){
+    const tmp=document.createElement('div');tmp.innerHTML=winStatsHtml();
+    const fresh=tmp.firstChild;
+    if(fresh)el.replaceWith(fresh);
+    wireWinStatsReset();
+  }
+  // The outcome card renders on a timer and can beat the stats sync back
+  // from the server; when the merge lands, update its record line in place
+  // so games played on other devices show up without re-rendering the card.
+  if(GAME.phase==='over'&&GAME.lastResult&&!overlay.hidden&&overlayCard.className.includes('outcomeCard')){
+    const line=recordStreakLabel(GAME.difficulty);
+    const rec=overlayCard.querySelector('.resultRecord');
+    if(rec&&line)rec.textContent=line;
+    else if(!rec&&line)renderResultDialog();
+  }
 }
 function confirmResetWinStats(returnTo){
   const goBack=()=>{
@@ -2632,6 +2643,9 @@ function startMatch(){
   newGame();
 }
 function newGame(){
+  // Pull the freshest stats from the server so this game builds on games
+  // played on other devices (record and streak base alike).
+  if(typeof window.__bgStatsCloudSync==='function'){try{window.__bgStatsCloudSync();}catch(e){}}
   const tok=++GAME.token;
   GAME.phase='newgame';
   GAME.state=newState();
