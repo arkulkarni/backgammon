@@ -2908,9 +2908,8 @@ async function aiTurn(openingDice){
     return;
   }
   // One history step represents the computer's complete turn, even when the
-  // roll produces several checker movements. The next Undo therefore returns
-  // to the player's just-finished turn; subsequent presses walk that turn
-  // backward one checker at a time.
+  // roll produces several checker movements. Undo scraps this entry on its
+  // way back to the player's last move, so it never becomes an extra turn.
   GAME.history.push(aiUndo);syncUI();
   const dimd=new Set();
   for(const m of seq){
@@ -3110,7 +3109,18 @@ async function onOffTap(){
 async function onUndo(){
   const blocked=['setup','newgame','rolloff','rolling','animating','tutor','over','resign'].includes(GAME.phase);
   if(blocked)return;
-  const s=GAME.history.pop();
+  // Undo always applies to the player's last move. Whatever the computer
+  // played since — a partial turn still animating, or whole turns while the
+  // player was shut out — is scrapped on the way back, never converted into
+  // an extra player turn. Only when the player has not moved yet this game
+  // does undo fall back to scrapping the computer's play alone.
+  let s=null,scrapped=null;
+  while(GAME.history.length){
+    const e=GAME.history.pop();
+    if(e.kind==='human-move'){s=e;break;}
+    scrapped=e;
+  }
+  if(!s)s=scrapped;
   if(!s)return;
   GAME.ffAuto=false;
   const tok=++GAME.token;
@@ -3141,9 +3151,9 @@ async function onUndo(){
     GAME.seqs=legalSequences(GAME.state,GAME.sideHuman,GAME.remaining);
     markHumanSources();
   }else{
-    // The computer's whole turn is now gone, so return through the same atomic
-    // player-turn boundary used by every normal completion path. History stays
-    // intact, allowing another Undo into the completed player turn.
+    // No player move to undo yet (the computer opened): the computer's play
+    // is scrapped and the player rolls, through the same atomic player-turn
+    // boundary used by every normal completion path.
     humanTurn();
   }
 }
