@@ -589,7 +589,7 @@ function syncWinStatsCloud(){
 window.__bgStatsCloudSync=syncWinStatsCloud;
 
 /* ---------------- setup prefs (per user) ----------------
- * The setup screen's checker color + difficulty (+ tutor) are remembered
+ * The setup screen's checker color + difficulty are remembered
  * per user. Local copy in localStorage (bg-prefs, tagged with the uid);
  * mirrored here to a shared Firestore doc so the iPad and the phone agree.
  * The doc lives in the games collection as id '__prefs': the existing rules
@@ -609,7 +609,7 @@ function localPrefs(){
   return null;
 }
 function prefsToCloud(p){
-  return {kind:'prefs',diff:p.diff,humanBlack:p.humanBlack,tutor:!!p.tutor,updatedAt:p.updatedAt||0};
+  return {kind:'prefs',diff:p.diff,humanBlack:p.humanBlack,updatedAt:p.updatedAt||0};
 }
 function syncPrefsCloud(){
   if(!state.ready||!state.db||!state.uid)return;

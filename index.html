@@ -2045,8 +2045,8 @@ const GAME={
   selected:null,destsNow:[],sourcesNow:[],record:[],turnStart:null,turnMoves:[],turnRecorded:false,lastResult:null,replayIndex:0,
   pastGames:[],reviewReturn:null,stats:null,statsExisted:false,
 };
-const PREF={diff:'medium',humanBlack:true,tutor:false};
-/* Setup-screen memory: the last checker color + difficulty (+ tutor) are
+const PREF={diff:'medium',humanBlack:true};
+/* Setup-screen memory: the last checker color + difficulty are
  * remembered per user. Local copy in localStorage (tagged with the signed-in
  * uid when known); mirrored to a per-user Firestore doc by firebase-sync.js
  * so the iPad and the phone agree. */
@@ -2057,7 +2057,6 @@ function loadPrefs(){
     const d=JSON.parse(raw);if(!d||typeof d!=='object')return;
     if(d.diff==='easy'||d.diff==='medium'||d.diff==='hard')PREF.diff=d.diff;
     if(typeof d.humanBlack==='boolean')PREF.humanBlack=d.humanBlack;
-    if(typeof d.tutor==='boolean')PREF.tutor=d.tutor;
   }catch(e){}
 }
 function prefsSnapshot(){
@@ -2069,11 +2068,11 @@ function prefsSnapshot(){
     if(raw){const d=JSON.parse(raw);if(d&&typeof d==='object'){if(typeof d.updatedAt==='number')updatedAt=d.updatedAt;if(typeof d.uid==='string')uid=d.uid;}}
   }catch(e){}
   if(!uid&&typeof window.__bgUid==='string')uid=window.__bgUid;
-  return {uid,diff:PREF.diff,humanBlack:PREF.humanBlack,tutor:PREF.tutor,updatedAt};
+  return {uid,diff:PREF.diff,humanBlack:PREF.humanBlack,updatedAt};
 }
 function savePrefs(){
   try{
-    localStorage.setItem(PREFS_KEY,JSON.stringify({uid:(typeof window.__bgUid==='string'?window.__bgUid:null),diff:PREF.diff,humanBlack:PREF.humanBlack,tutor:PREF.tutor,updatedAt:Date.now()}));
+    localStorage.setItem(PREFS_KEY,JSON.stringify({uid:(typeof window.__bgUid==='string'?window.__bgUid:null),diff:PREF.diff,humanBlack:PREF.humanBlack,updatedAt:Date.now()}));
   }catch(e){}
   if(typeof window.__bgPrefsCloudSync==='function'){try{window.__bgPrefsCloudSync();}catch(e){}}
 }
@@ -2083,10 +2082,9 @@ window.__bgApplyPrefs=function(d){
   let changed=false;
   if((d.diff==='easy'||d.diff==='medium'||d.diff==='hard')&&d.diff!==PREF.diff){PREF.diff=d.diff;changed=true;}
   if(typeof d.humanBlack==='boolean'&&d.humanBlack!==PREF.humanBlack){PREF.humanBlack=d.humanBlack;changed=true;}
-  if(typeof d.tutor==='boolean'&&d.tutor!==PREF.tutor){PREF.tutor=d.tutor;changed=true;}
   if(!changed)return false;
   try{
-    localStorage.setItem(PREFS_KEY,JSON.stringify({uid:(typeof window.__bgUid==='string'?window.__bgUid:null),diff:PREF.diff,humanBlack:PREF.humanBlack,tutor:PREF.tutor,updatedAt:(typeof d.updatedAt==='number'?d.updatedAt:Date.now())}));
+    localStorage.setItem(PREFS_KEY,JSON.stringify({uid:(typeof window.__bgUid==='string'?window.__bgUid:null),diff:PREF.diff,humanBlack:PREF.humanBlack,updatedAt:(typeof d.updatedAt==='number'?d.updatedAt:Date.now())}));
   }catch(e){}
   if(GAME.phase==='setup')showSetup();
   return true;
@@ -2407,18 +2405,16 @@ function confirmResetWinStats(returnTo){
 function openMenu(){
   const engine=window.GNUbgEvaluator,engineReady=!!(engine&&engine.ready);
   const engineState=!engine?'Game Review is unavailable':engineReady?'':engine.status==='waiting'?'Game Review download interrupted · retrying automatically':engine.status==='retrying'?'Game Review is retrying its download…':'Game Review is downloading…';
-  const inGame=['rolloff','preroll','rolling','nomove','moving','endturn','ai','tutor','animating'].includes(GAME.phase);
+  const inGame=['rolloff','preroll','rolling','nomove','moving','endturn','ai','animating'].includes(GAME.phase);
   showOverlay(`<h2>Menu</h2>
     <button class="pbtn pbtnMain" id="mResume">RESUME</button>
     <button class="pbtn pbtnSub" id="mNew">${inGame?'ABANDON':'NEW GAME'}</button>
     ${inGame?'<button class="pbtn pbtnSub" id="mResign">RESIGN</button>':''}
-    <div class="toggleRow"><div><b>Tutor</b><div class="dim">Warn before a significant error</div></div><button class="switch${PREF.tutor?' on':''}" id="mTutor" role="switch" aria-label="Tutor warnings" aria-checked="${PREF.tutor}"></button></div>
     ${engineState?`<p class="engineState" role="status">${engineState}</p>`:''}
     <p class="engineAttribution"><a href="https://www.gnu.org/software/gnubg/" target="_blank" rel="noopener">GNU Backgammon</a> · <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a></p>`,'modalCard menuList');
   $('mResume').onclick=()=>{Snd.btn();hideOverlay();};
   $('mNew').onclick=()=>{Snd.btn();if(inGame)confirmAbandon();else{bumpToken();hideOverlay();showSetup();}};
   const mResign=$('mResign');if(mResign)mResign.onclick=()=>{Snd.btn();confirmResign();};
-  $('mTutor').onclick=()=>{Snd.pick();PREF.tutor=!PREF.tutor;savePrefs();$('mTutor').classList.toggle('on',PREF.tutor);$('mTutor').setAttribute('aria-checked',String(PREF.tutor));};
 }
 function showWinStatsPopup(returnTo){
   showOverlay(`${winStatsHtml()}<button class="btnOkay" id="winStatsClose">OKAY</button>`,'modalCard');
@@ -2639,7 +2635,7 @@ function refreshIdentity(){
   $('badgeOpp').className='offBadge '+(GAME.sideAI==='b'?'black':'white');
 }
 function syncUI(){
-  const undoBlocked=['setup','newgame','rolloff','rolling','animating','tutor','over','resign'].includes(GAME.phase);
+  const undoBlocked=['setup','newgame','rolloff','rolling','animating','over','resign'].includes(GAME.phase);
   $('btnUndo').disabled=undoBlocked||GAME.history.length===0;
   pinRollButton();
   setRollVisible(GAME.phase==='preroll');
@@ -3068,31 +3064,8 @@ function onSourceTap(from){
   }
   tapSource(from);
 }
-function wouldEndHumanTurn(moves){
-  let st=cloneState(GAME.state),rem=GAME.remaining.slice();
-  for(const m of moves){st=applyMove(st,m,GAME.sideHuman);const i=rem.indexOf(m.die);if(i>=0)rem.splice(i,1);}
-  if(!rem.length)return true;
-  const q=legalSequences(st,GAME.sideHuman,rem);return !q.length||!q[0].length;
-}
-function resetCurrentTurn(){
-  if(!GAME.turnStart)return;
-  GAME.history.length=GAME.turnHistoryStart;
-  GAME.state=cloneState(GAME.turnStart.state);GAME.remaining=GAME.turnStart.dice.slice();GAME.turnMoves=[];GAME.snaps=[];GAME.turnRecorded=false;
-  layout(GAME.state,false);updatePanel();showDice(GAME.diceVals);undimDice();GAME.phase='moving';GAME.seqs=legalSequences(GAME.state,GAME.sideHuman,GAME.remaining);markHumanSources();syncUI();
-}
-async function applyHumanChoice(choice,tutorConfirmed){
+async function applyHumanChoice(choice){
   const moves=choice.moves||[choice];
-  if(!tutorConfirmed&&PREF.tutor&&GAME.turnStart&&wouldEndHumanTurn(moves)){
-    await ensureGNUReady('Tutor analysis');
-    const proposed=GAME.turnMoves.concat(moves),a=rankTurn(GAME.turnStart.state,GAME.turnStart.dice,GAME.sideHuman,proposed);
-    if(a.cost>=.080){
-      GAME.phase='tutor';clearHL();syncUI();
-      openDlg('Tutor',`This play gives up <b>${a.cost.toFixed(3)}</b> equity.<br><span class="dim">Recommended move: ${escHtml(moveNotation(a.bestSeq,GAME.sideHuman))}.</span>`,[
-        {label:'CHANGE MOVE',cls:'pbtn',fn:()=>{hideOverlay();resetCurrentTurn();}},
-        {label:'PLAY ANYWAY',cls:'pbtn',fn:()=>{hideOverlay();GAME.phase='moving';applyHumanChoice(choice,true);}}
-      ]);return;
-    }
-  }
   for(const m of moves){const result=await applyHumanMove(m);if(result!=='ok')return;}
   continueMoving();
 }
@@ -3114,7 +3087,7 @@ async function onOffTap(){
   await applyHumanChoice(choice);
 }
 async function onUndo(){
-  const blocked=['setup','newgame','rolloff','rolling','animating','tutor','over','resign'].includes(GAME.phase);
+  const blocked=['setup','newgame','rolloff','rolling','animating','over','resign'].includes(GAME.phase);
   if(blocked)return;
   // Undo always applies to the player's last move. Whatever the computer
   // played since — a partial turn still animating, or whole turns while the
@@ -4348,7 +4321,7 @@ function syncWinStatsCloud(){
 window.__bgStatsCloudSync=syncWinStatsCloud;
 
 /* ---------------- setup prefs (per user) ----------------
- * The setup screen's checker color + difficulty (+ tutor) are remembered
+ * The setup screen's checker color + difficulty are remembered
  * per user. Local copy in localStorage (bg-prefs, tagged with the uid);
  * mirrored here to a shared Firestore doc so the iPad and the phone agree.
  * The doc lives in the games collection as id '__prefs': the existing rules
@@ -4368,7 +4341,7 @@ function localPrefs(){
   return null;
 }
 function prefsToCloud(p){
-  return {kind:'prefs',diff:p.diff,humanBlack:p.humanBlack,tutor:!!p.tutor,updatedAt:p.updatedAt||0};
+  return {kind:'prefs',diff:p.diff,humanBlack:p.humanBlack,updatedAt:p.updatedAt||0};
 }
 function syncPrefsCloud(){
   if(!state.ready||!state.db||!state.uid)return;
