@@ -176,6 +176,17 @@ button.offBadge.ready:active{transform:scale(.95);}
   display:block; width:100%; margin:8px 0; padding:11px 0;
   font-size:14px;
 }
+/* Menu hierarchy: RESUME is the main button, the rest are secondary. */
+.pbtnMain{
+  padding:16px 0; font-size:17px;
+  background:linear-gradient(180deg,#f06a4c 0%,#d63f28 48%,#a8231a 100%);
+  box-shadow:0 7px 16px rgba(35,14,6,.5),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(78,13,8,.5);
+}
+.pbtnSub{
+  background:linear-gradient(180deg,#4a3423 0%,#38261a 100%);
+  border-color:rgba(255,220,170,.25); color:#f2e7d0;
+  box-shadow:0 3px 8px rgba(35,14,6,.35),inset 0 1px 0 rgba(255,255,255,.12);
+}
 .pbtn:active,.headBtn:active,.btnOkay:active{
   transform:translateY(1px);
   filter:saturate(.92) brightness(.96);
@@ -2395,19 +2406,15 @@ function openMenu(){
   const engineState=!engine?'Game Review is unavailable':engineReady?'':engine.status==='waiting'?'Game Review download interrupted · retrying automatically':engine.status==='retrying'?'Game Review is retrying its download…':'Game Review is downloading…';
   const inGame=['rolloff','preroll','rolling','nomove','moving','endturn','ai','tutor','animating'].includes(GAME.phase);
   showOverlay(`<h2>Menu</h2>
-    <button class="pbtn" id="mResume">RESUME</button>
-    <button class="pbtn" id="mNew">${inGame?'ABANDON':'NEW GAME'}</button>
-    ${inGame?'<button class="pbtn" id="mResign">RESIGN</button>':''}
-    <button class="pbtn" id="mRules">RULES</button>
-    <button class="pbtn" id="mPastGames">PAST GAMES</button>
+    <button class="pbtn pbtnMain" id="mResume">RESUME</button>
+    <button class="pbtn pbtnSub" id="mNew">${inGame?'ABANDON':'NEW GAME'}</button>
+    ${inGame?'<button class="pbtn pbtnSub" id="mResign">RESIGN</button>':''}
     <div class="toggleRow"><div><b>Tutor</b><div class="dim">Warn before a significant error</div></div><button class="switch${PREF.tutor?' on':''}" id="mTutor" role="switch" aria-label="Tutor warnings" aria-checked="${PREF.tutor}"></button></div>
     ${engineState?`<p class="engineState" role="status">${engineState}</p>`:''}
     <p class="engineAttribution"><a href="https://www.gnu.org/software/gnubg/" target="_blank" rel="noopener">GNU Backgammon</a> · <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a></p>`,'modalCard menuList');
   $('mResume').onclick=()=>{Snd.btn();hideOverlay();};
   $('mNew').onclick=()=>{Snd.btn();if(inGame)confirmAbandon();else{bumpToken();hideOverlay();showSetup();}};
   const mResign=$('mResign');if(mResign)mResign.onclick=()=>{Snd.btn();confirmResign();};
-  $('mRules').onclick=()=>{Snd.btn();showRules();};
-  $('mPastGames').onclick=()=>{Snd.btn();showPastGames();};
   $('mTutor').onclick=()=>{Snd.pick();PREF.tutor=!PREF.tutor;savePrefs();$('mTutor').classList.toggle('on',PREF.tutor);$('mTutor').setAttribute('aria-checked',String(PREF.tutor));};
 }
 function showWinStatsPopup(returnTo){
