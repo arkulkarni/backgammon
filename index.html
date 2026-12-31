@@ -277,22 +277,19 @@ body.reviewing #reviewTimelineDock{
 .setupCard{background:#f3e6c8; border-radius:16px; overflow:hidden; max-width:520px; width:100%;
   box-shadow:0 18px 60px rgba(0,0,0,.6);}
 .woodHead{
-  background:linear-gradient(180deg,#8a4a24,#5c2d12); padding:12px 14px 18px;
-  display:grid; grid-template-columns:1fr auto 1fr; grid-template-rows:auto auto;
-  column-gap:8px; row-gap:10px; align-items:start; text-align:center;
+  background:linear-gradient(180deg,#8a4a24,#5c2d12); padding:14px 14px 16px;
+  text-align:center;
   box-shadow:inset 0 -4px 12px rgba(0,0,0,.35);
 }
 .title3d{
-  grid-column:1 / -1; grid-row:2; justify-self:stretch; min-width:0; max-width:100%;
+  min-width:0; max-width:100%;
   margin:0; padding:.08em .14em .1em; white-space:nowrap;
   font-family:Georgia,'Times New Roman',serif; font-weight:800; line-height:1.12;
   font-size:clamp(34px,7.4vw,52px); letter-spacing:.045em; color:#f5b98c;
   text-align:center;
   text-shadow:0 1px 0 #a3552a, 0 2px 0 #8a421f, 0 3px 0 #6e3013, 0 4px 0 #54240b, 0 6px 14px rgba(0,0,0,.6);
 }
-.headBtn{position:static; padding:10px 22px; font-size:14px;}
-.headBtn.past{justify-self:start;padding-inline:13px;font-size:12px;white-space:nowrap;}
-.headBtn.start{justify-self:end;grid-column:3;}
+.setupStart{margin-top:20px;}
 .setupBody{padding:18px 20px 22px;}
 .nameRow{display:flex; align-items:center; gap:10px; margin:12px 0;}
 .colorBtn{width:52px; height:52px; border-radius:50%; border:3px solid #7a5a34; cursor:pointer; flex:none;
@@ -327,7 +324,6 @@ body.reviewing #reviewTimelineDock{
 .pill:active{transform:translateY(1px);box-shadow:0 1px 3px rgba(80,47,11,.18);}
 .tierPill{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:54px;padding:8px 6px;line-height:1.1;}
 .tierPill .tierName{font-size:14px;}
-.setupNote{text-align:center; color:#8a6a3c; font-size:12.5px; margin-top:16px;}
 .helpList{margin:10px 0; padding-left:20px; color:#f2e7d0; font-size:14.5px; line-height:1.6; text-align:left;}
 .helpList li{margin:7px 0;}
 /* ---------- svg board ---------- */
@@ -564,15 +560,14 @@ body.reviewing #side{flex-basis:284px;padding:18px 16px;overflow:hidden;}
   #btnRoll{font-size:13.5px;}
   /* Setup card: compact so it fits without scrolling on short screens. */
   .overlay.setupMode{padding-top:8px;padding-bottom:8px;}
-  .woodHead{padding:8px 12px 10px;row-gap:6px;}
+  .woodHead{padding:8px 12px 10px;}
   .title3d{font-size:clamp(28px,6vw,38px);}
-  .headBtn{padding:8px 16px;font-size:13px;}
+  .setupStart{margin-top:14px;}
   .setupBody{padding:12px 16px 14px;}
   .setRow{margin-bottom:6px;}
   .setLabel{margin-bottom:5px;font-size:12px;}
   .colorChoice{min-height:40px;}
   .tierPill{min-height:40px;padding:6px 6px;}
-  .setupNote{margin-top:6px;font-size:12px;}
   /* The Firebase user bar carries inline styles; override them on short screens. */
   #bgUserBar{margin:6px 0 0 !important;font-size:12px !important;line-height:1.4 !important;}
   /* Post-game popup: compact so it fits without scrolling on short screens. */
@@ -2161,8 +2156,6 @@ function showSetup(){
   const diffs=['easy','medium','hard'].map(key=>[key,AI_TIERS[key]]);
   showOverlay(`
    <div class="woodHead">
-     <button class="headBtn past" id="sPastGames">PAST GAMES</button>
-     <button class="headBtn start" id="sStart">START</button>
      <h1 class="title3d">BACKGAMMON</h1>
    </div>
    <div class="setupBody">
@@ -2175,7 +2168,8 @@ function showSetup(){
      <div class="setRow"><div class="setLabel">DIFFICULTY</div>
        <div class="pillRow difficultyRow">${diffs.map(([key,tier])=>`<button class="pill tierPill${key===PREF.diff?' sel':''}" data-diff="${key}" aria-label="${tier.label}"><span class="tierName">${tier.label}</span></button>`).join('')}</div>
      </div>
-     <div class="setupNote">Single win 1 pt · Gammon 2 · Backgammon 3</div>
+     <button class="pbtn pbtnMain setupStart" id="sStart">START</button>
+     <button class="pbtn pbtnSub" id="sPastGames">PAST GAMES</button>
    </div>`,'card setupCard');
   $('sPastGames').onclick=()=>{Snd.btn();showPastGames('setup');};
   $('sStart').onclick=()=>{
