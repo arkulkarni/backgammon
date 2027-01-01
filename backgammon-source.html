@@ -290,6 +290,8 @@ body.reviewing #reviewTimelineDock{
   text-shadow:0 1px 0 #a3552a, 0 2px 0 #8a421f, 0 3px 0 #6e3013, 0 4px 0 #54240b, 0 6px 14px rgba(0,0,0,.6);
 }
 .setupStart{margin-top:20px;}
+.setupFoot{display:flex;justify-content:flex-end;margin-top:12px;}
+.pbtn.setupPast{width:auto;margin:0;padding:8px 16px;font-size:12px;}
 .setupBody{padding:18px 20px 22px;}
 .nameRow{display:flex; align-items:center; gap:10px; margin:12px 0;}
 .colorBtn{width:52px; height:52px; border-radius:50%; border:3px solid #7a5a34; cursor:pointer; flex:none;
@@ -2166,7 +2168,7 @@ function showSetup(){
        <div class="pillRow difficultyRow">${diffs.map(([key,tier])=>`<button class="pill tierPill${key===PREF.diff?' sel':''}" data-diff="${key}" aria-label="${tier.label}"><span class="tierName">${tier.label}</span></button>`).join('')}</div>
      </div>
      <button class="pbtn pbtnMain setupStart" id="sStart">START</button>
-     <button class="pbtn pbtnSub" id="sPastGames">PAST GAMES</button>
+     <div class="setupFoot"><button class="pbtn pbtnSub setupPast" id="sPastGames">PAST GAMES</button></div>
    </div>`,'card setupCard');
   $('sPastGames').onclick=()=>{Snd.btn();showPastGames('setup');};
   $('sStart').onclick=()=>{
