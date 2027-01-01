@@ -177,7 +177,7 @@ button.offBadge.ready:active{transform:scale(.95);}
   font-size:14px;
 }
 /* Menu hierarchy: RESUME is the main button, the rest are secondary. */
-.pbtnMain{
+.pbtn.pbtnMain{
   padding:16px 0; font-size:17px;
   background:linear-gradient(180deg,#f06a4c 0%,#d63f28 48%,#a8231a 100%);
   box-shadow:0 7px 16px rgba(35,14,6,.5),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(78,13,8,.5);
@@ -289,8 +289,12 @@ body.reviewing #reviewTimelineDock{
   text-align:center;
   text-shadow:0 1px 0 #a3552a, 0 2px 0 #8a421f, 0 3px 0 #6e3013, 0 4px 0 #54240b, 0 6px 14px rgba(0,0,0,.6);
 }
-.setupStart{margin-top:20px;}
-.setupFoot{display:flex;justify-content:flex-end;margin-top:12px;}
+.setupStart{margin-top:18px;}
+.newGamePanel{background:#faf3e0;border:1px solid #d8c08e;border-radius:12px;padding:14px 16px 16px;box-shadow:0 2px 8px rgba(90,58,20,.10),inset 0 1px 0 rgba(255,255,255,.6);}
+.sectionLabel{font-size:12px;font-weight:800;letter-spacing:.16em;color:#7a5a2e;}
+.newGamePanel .setRow{margin:14px 0 4px;}
+.setupFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(138,106,60,.35);}
+.setupAccount{min-width:0;text-align:left;}
 .pbtn.setupPast{width:auto;margin:0;padding:8px 16px;font-size:12px;}
 .setupBody{padding:18px 20px 22px;}
 .nameRow{display:flex; align-items:center; gap:10px; margin:12px 0;}
@@ -564,14 +568,18 @@ body.reviewing #side{flex-basis:284px;padding:18px 16px;overflow:hidden;}
   .overlay.setupMode{padding-top:8px;padding-bottom:8px;}
   .woodHead{padding:8px 12px 10px;}
   .title3d{font-size:clamp(28px,6vw,38px);}
-  .setupStart{margin-top:14px;}
+  .setupStart{margin-top:12px;}
+  .newGamePanel{padding:10px 12px 12px;}
+  .newGamePanel .setRow{margin:9px 0 3px;}
+  .setupFoot{margin-top:10px;padding-top:9px;}
+  .pbtn.pbtnMain{padding:13px 0;font-size:16px;}
   .setupBody{padding:12px 16px 14px;}
   .setRow{margin-bottom:6px;}
   .setLabel{margin-bottom:5px;font-size:12px;}
   .colorChoice{min-height:40px;}
   .tierPill{min-height:40px;padding:6px 6px;}
   /* The Firebase user bar carries inline styles; override them on short screens. */
-  #bgUserBar{margin:6px 0 0 !important;font-size:12px !important;line-height:1.4 !important;}
+  #bgUserBar{margin:0 !important;font-size:12px !important;line-height:1.4 !important;}
   /* Post-game popup: compact so it fits without scrolling on short screens. */
   .overlay.outcomeMode{padding-top:6px;padding-bottom:6px;}
   .overlay.outcomeMode .outcomeCard{max-height:calc(100dvh - 12px);overflow-y:auto;}
@@ -2158,6 +2166,8 @@ function showSetup(){
      <h1 class="title3d">BACKGAMMON</h1>
    </div>
    <div class="setupBody">
+     <div class="newGamePanel">
+       <div class="sectionLabel">NEW GAME</div>
      <div class="setRow"><div class="setLabel">CHECKER COLOR</div>
        <div class="pillRow">
          <button class="pill colorChoice${PREF.humanBlack?'':' sel'}" type="button" data-color="white">White</button>
@@ -2168,7 +2178,11 @@ function showSetup(){
        <div class="pillRow difficultyRow">${diffs.map(([key,tier])=>`<button class="pill tierPill${key===PREF.diff?' sel':''}" data-diff="${key}" aria-label="${tier.label}"><span class="tierName">${tier.label}</span></button>`).join('')}</div>
      </div>
      <button class="pbtn pbtnMain setupStart" id="sStart">START</button>
-     <div class="setupFoot"><button class="pbtn pbtnSub setupPast" id="sPastGames">PAST GAMES</button></div>
+     </div>
+     <div class="setupFoot">
+       <div class="setupAccount" id="setupAccount"></div>
+       <button class="pbtn pbtnSub setupPast" id="sPastGames">PAST GAMES</button>
+     </div>
    </div>`,'card setupCard');
   $('sPastGames').onclick=()=>{Snd.btn();showPastGames('setup');};
   $('sStart').onclick=()=>{

@@ -351,16 +351,16 @@ function addSignOut(){
   card.appendChild(b);
 }
 
-/* Signed-in email + sign-out on the setup screen (below the difficulty row). */
+/* Signed-in email + sign-out in the setup card's footer strip. */
 function injectUserBar(){
   if(!(state.ready&&state.auth))return;
-  var body=document.querySelector('.setupBody');
+  var body=document.getElementById('setupAccount');
   if(!body||document.getElementById('bgUserBar'))return;
   var email='';
   try{email=state.auth.currentUser&&state.auth.currentUser.email||'';}catch(e){}
   var bar=document.createElement('div');
   bar.id='bgUserBar';
-  bar.style.cssText='margin:14px 0 0;font-size:12.5px;color:#8a6f4d;text-align:center;line-height:1.6;';
+  bar.style.cssText='margin:0;font-size:12.5px;color:#8a6f4d;text-align:left;line-height:1.5;';
   bar.innerHTML='Signed in as <b>'+esc(email)+'</b><br><a href="#" id="bgSignOutSetup" style="color:#7a4a1e;font-weight:700;">Sign out</a>';
   body.appendChild(bar);
   var so=document.getElementById('bgSignOutSetup');
